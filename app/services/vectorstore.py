@@ -1,19 +1,3 @@
-"""
-Vector store layer di atas ChromaDB (persistent client, local disk).
-
-Kenapa ChromaDB:
-- Berjalan embedded (tanpa server terpisah) -> cocok untuk deployment sederhana
-  di FastAPI Cloud tanpa perlu provision database eksternal.
-- Native metadata filtering (where=...) -> dipakai untuk memfilter is_active=True
-  saat retrieval normal, dan sengaja dimatikan saat kita ingin membandingkan v1.4 vs v2.0.
-- Cukup untuk skala dokumen ini (puluhan-ratusan chunk); untuk skala jauh lebih besar
-  bisa migrasi ke pgvector/Qdrant tanpa mengubah banyak logic RAG di atasnya.
-
-Kita generate embedding sendiri lewat EmbeddingProvider (bukan lewat embedding_function
-bawaan Chroma) supaya kontrol penuh atas model yang dipakai (multilingual) dan konsisten
-antara proses indexing dan query.
-"""
-
 from __future__ import annotations
 
 import json

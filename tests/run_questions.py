@@ -1,16 +1,3 @@
-"""
-Menjalankan seluruh pertanyaan di tests/test_questions.md terhadap server yang sedang
-jalan (default: http://localhost:8000), lalu mencetak hasilnya dalam bentuk tabel
-Markdown yang tinggal copy-paste ke README.md bagian 9 (Kesimpulan & Rekomendasi).
-
-Cara pakai:
-    # pastikan server sudah jalan di terminal lain: uvicorn app.main:app --reload
-    python tests/run_questions.py
-
-    # atau terhadap deployment FastAPI Cloud:
-    python tests/run_questions.py --base-url https://<app>.fastapicloud.dev
-"""
-
 import argparse
 import sys
 

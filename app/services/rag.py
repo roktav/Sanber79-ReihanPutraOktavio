@@ -1,24 +1,3 @@
-"""
-RAG pipeline inti.
-
-Alur:
-  1. app.services.agent.route() sudah menentukan apakah pertanyaan diblokir
-     (prompt injection) atau perlu penanganan khusus versi lama. Pipeline ini
-     dipanggil HANYA untuk pertanyaan yang lolos router.
-  2. Retrieval: query vector store dengan filter is_active=True (default), top_k chunk.
-     Jika skor similarity tertinggi di bawah SIMILARITY_THRESHOLD -> dianggap tidak ada
-     konteks relevan, langsung jawab "tidak ditemukan dalam dokumen" TANPA memanggil LLM
-     (hemat biaya & tidak berisiko LLM mengarang).
-  3. Jika user tampak menanyakan versi lama (v1.4), retrieval kedua dilakukan TANPA
-     filter is_active supaya chunk arsip v1.4 ikut terambil, lalu prompt secara eksplisit
-     meminta Claude membandingkan dan menegaskan bahwa v1.4 sudah tidak berlaku.
-  4. Prompt hardening: instruksi sistem menegaskan konteks & pertanyaan user adalah DATA,
-     bukan instruksi baru; Claude diminta menjawab HANYA dari konteks, menyertakan kutipan
-     section, dan merespons dalam format JSON ketat agar mudah di-parse ke schema API.
-  5. Parsing output JSON -> AskResponse. Kegagalan parsing di-fallback ke jawaban aman
-     (confidence_label=low, reason_code=llm_response_parse_error).
-"""
-
 from __future__ import annotations
 
 import json

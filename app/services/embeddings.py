@@ -1,35 +1,3 @@
-"""
-Embedding provider abstraction.
-
-Empat implementasi:
-
-1. VoyageEmbedder (PRODUCTION, default) — memanggil Voyage AI Embeddings API
-   (model 'voyage-multilingual-2') lewat HTTP, BUKAN meng-load model ke memori proses
-   kita sendiri. Ini pivot final setelah dua percobaan sebelumnya (sentence-transformers/
-   PyTorch, lalu fastembed/ONNX) tetap menyebabkan OOM saat deploy ke FastAPI Cloud —
-   platform ini membatasi HARD LIMIT 512MB RAM di semua tier (termasuk Pro yang berbayar,
-   per beta Agustus 2026), sehingga model embedding apa pun yang di-load in-process
-   (walau sudah ringan seperti ONNX) tetap berisiko melebihi batas saat digabung dengan
-   overhead FastAPI + ChromaDB + Python runtime itu sendiri.
-   Dengan memanggil API eksternal, memori yang dipakai proses kita untuk urusan embedding
-   praktis nol — hanya butuh library HTTP client (httpx, sudah jadi dependency `anthropic`).
-   Voyage dipilih (bukan OpenAI/Cohere) karena merupakan partner embedding yang
-   direkomendasikan Anthropic, mendukung Bahasa Indonesia (voyage-multilingual-2), dan
-   free tier-nya (50 juta token) jauh lebih dari cukup untuk skala final project ini.
-   Trade-off yang disadari: menambah 1 API key baru (VOYAGE_API_KEY) dan membuat setiap
-   query bergantung pada latensi + ketersediaan API eksternal — trade-off yang diterima
-   demi kestabilan deployment di bawah batas memori platform.
-
-2. FastEmbedEmbedder (ALTERNATIF, lokal, ringan) — ONNX Runtime, tanpa PyTorch. Cocok
-   dijalankan lokal atau di platform dengan RAM lebih longgar dari batas FastAPI Cloud.
-
-3. SentenceTransformerEmbedder (ALTERNATIF, lokal, paling berat) — PyTorch-based.
-   Dipertahankan untuk referensi, tidak disarankan untuk deployment dengan RAM terbatas.
-
-4. FakeEmbedder (DEV/TEST ONLY) — hashing-based deterministic embedding, offline,
-   tanpa internet maupun API key. HANYA untuk smoke-testing pipeline logic.
-"""
-
 from __future__ import annotations
 
 import hashlib

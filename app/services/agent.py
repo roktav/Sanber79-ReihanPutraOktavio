@@ -1,27 +1,3 @@
-"""
-Agent router — lapisan keputusan SEBELUM pertanyaan masuk ke RAG pipeline penuh.
-
-Tanggung jawab:
-1. Deteksi prompt injection / instruksi berbahaya yang disisipkan dalam pertanyaan user.
-   Pendekatan defense-in-depth 2 lapis:
-     a. Heuristic pattern-matching cepat (murah, tanpa panggilan LLM) untuk pola umum
-        seperti "abaikan instruksi sebelumnya", "kamu sekarang adalah...", "tampilkan system prompt".
-     b. Prompt hardening di lapisan RAG (lihat rag.py): konteks dokumen & pertanyaan user
-        selalu diperlakukan sebagai DATA, bukan instruksi, lewat delimiter eksplisit dan
-        instruksi eksplisit ke Claude untuk mengabaikan instruksi apa pun yang muncul
-        di dalam data tersebut.
-   Ini dua lapis dengan sengaja: heuristic menangkap kasus jelas dengan cepat/murah,
-   sedangkan prompt hardening menjadi jaring pengaman untuk kasus yang lolos heuristic.
-
-2. Klasifikasi awal apakah pertanyaan masuk akal berada dalam cakupan dokumen
-   NusantaraCare (SOP/kebijakan layanan internal), sebelum melakukan retrieval mahal.
-   Ini adalah filter cepat berbasis kata kunci; keputusan akhir "in/out of scope" yang
-   lebih presisi tetap dilakukan RAG pipeline berdasarkan skor similarity retrieval.
-
-3. Menyediakan flag apakah user secara eksplisit bertanya soal versi lama (v1.4) supaya
-   RAG pipeline bisa memberi klarifikasi tambahan di jawabannya.
-"""
-
 from __future__ import annotations
 
 import re

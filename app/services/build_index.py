@@ -1,12 +1,3 @@
-"""
-Entry point untuk membangun ulang index vector store dari nol:
-  1. Parse & chunk dokumen sumber (app.services.ingest)
-  2. Generate embedding untuk setiap chunk
-  3. Simpan ke ChromaDB persistent store
-
-Jalankan: python -m app.services.build_index
-"""
-
 from pathlib import Path
 
 from app.config import settings

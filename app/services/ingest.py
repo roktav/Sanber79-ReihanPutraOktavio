@@ -1,26 +1,3 @@
-"""
-Ingestion & chunking pipeline untuk NusantaraCare Panduan Operasional Internal.
-
-Strategi chunking (lihat README bagian "RAG Design & Data Preparation" untuk justifikasi lengkap):
-- Dokumen di-parse berdasarkan struktur Markdown heading (H2 = section utama, H3 = subsection).
-- Setiap H3 (atau H2 tanpa H3) menjadi satu chunk dasar. Ini dipilih karena:
-    * Section dalam dokumen ini ditulis cukup "self-contained" per topik SOP,
-      sehingga memecah per-H3 menjaga konteks semantik tetap utuh tanpa kehilangan detail SOP.
-    * Menghindari chunk fixed-size yang bisa memotong kalimat/aturan di tengah,
-      yang untuk dokumen kebijakan berisiko tinggi (angka SLA, syarat, threshold bisa terpotong).
-- Section "FAQ Operasional" mendapat perlakuan khusus: setiap pasangan T:/J: menjadi
-  SATU chunk tersendiri (bukan digabung per sub-kategori FAQ), karena setiap Q&A sudah
-  merupakan unit jawaban lengkap dan ini pola pertanyaan paling mirip dengan query user asli.
-- Section "Riwayat Perubahan dan Arsip Kebijakan" mendapat perlakuan khusus PALING PENTING:
-  subsection "Arsip Kebijakan v1.4 — NONAKTIF" di-override metadatanya menjadi
-  is_active=False, doc_version="1.4", walaupun ia berada di dalam file v2.0 yang sama.
-  Tanpa override ini, chunk arsip akan salah dianggap sebagai ketentuan yang berlaku.
-- Chunk yang tetap lebih panjang dari MAX_CHUNK_CHARS displit lebih lanjut per paragraf,
-  dengan overlap 1 paragraf agar konteks antar-sub-chunk tidak putus total.
-- Setiap chunk membawa metadata: doc_id, doc_title, doc_version, is_active, effective_date,
-  effective_until (jika ada), section_title, subsection_title, chunk_id, chunk_type.
-"""
-
 import json
 import re
 import uuid

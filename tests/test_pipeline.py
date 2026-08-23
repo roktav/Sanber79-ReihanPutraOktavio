@@ -1,15 +1,3 @@
-"""
-Unit tests untuk komponen inti pipeline.
-
-Catatan: test ini menggunakan EMBEDDING_PROVIDER=fake (lihat app/services/embeddings.py)
-dan MOCK untuk panggilan Anthropic API, sehingga bisa dijalankan sepenuhnya offline
-tanpa API key asli maupun akses ke HuggingFace. Untuk pengujian kualitas jawaban yang
-sesungguhnya (relevansi semantik, kualitas jawaban Claude), lihat tests/test_questions.md
-yang dijalankan manual terhadap deployment nyata.
-
-Jalankan: EMBEDDING_PROVIDER=fake python -m pytest tests/ -v
-"""
-
 import os
 from pathlib import Path
 from types import SimpleNamespace
