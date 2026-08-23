@@ -1,23 +1,28 @@
 """
 Embedding provider abstraction.
 
-Dua implementasi:
-1. SentenceTransformerEmbedder (PRODUCTION, default) — menggunakan model multilingual
-   'paraphrase-multilingual-MiniLM-L12-v2' via sentence-transformers. Dipilih karena:
-     - Mendukung Bahasa Indonesia (dokumen sumber 100% berbahasa Indonesia).
-     - Ukuran model kecil (~470MB) dan cepat di CPU, cocok untuk deployment tanpa GPU
-       seperti FastAPI Cloud free/standard tier.
-     - Kualitas semantic similarity cross-lingual terbukti baik untuk kasus retrieval
-       dokumen kebijakan/SOP seperti ini.
-   Alternatif yang dipertimbangkan: OpenAI text-embedding-3 / Voyage AI embeddings
-   (kualitas lebih tinggi, tapi menambah 1 API key + biaya + dependency provider lain,
-   sementara stack ini sudah cukup dengan model open-source lokal).
+Tiga implementasi:
+1. FastEmbedEmbedder (PRODUCTION, default) — menggunakan model multilingual
+   'intfloat/multilingual-e5-small' via library `fastembed` (ONNX Runtime, BUKAN PyTorch).
+   Dipilih setelah percobaan awal dengan `sentence-transformers` (PyTorch) menyebabkan
+   proses OOM (out-of-memory) saat deploy ke FastAPI Cloud — PyTorch sendirian butuh
+   >700MB RAM sebelum model apa pun di-load, melebihi limit memori instance production.
+   `fastembed` jauh lebih ringan (~ratusan MB total termasuk runtime) karena inference-only
+   via ONNX, tanpa membawa seluruh framework training PyTorch.
+   Model 'multilingual-e5-small' dipilih karena:
+     - Mendukung Bahasa Indonesia.
+     - Ukurannya kecil & cepat di CPU.
+   Catatan: model keluarga E5 butuh prefix "query: " / "passage: " pada teks sebelum
+   di-embed agar kualitas retrieval optimal (bagian dari desain model E5 itu sendiri).
 
-2. FakeEmbedder (DEV/TEST ONLY) — hashing-based deterministic embedding, tidak butuh
+2. SentenceTransformerEmbedder (ALTERNATIF, lebih berat) — dipertahankan di kode untuk
+   referensi/opsional dijalankan di lingkungan dengan RAM lebih longgar (mis. lokal),
+   TIDAK dipakai sebagai default lagi karena masalah memori di atas.
+
+3. FakeEmbedder (DEV/TEST ONLY) — hashing-based deterministic embedding, tidak butuh
    koneksi internet ataupun model ML. HANYA dipakai untuk smoke-testing pipeline logic
    (retrieval, filtering, agent routing) di lingkungan tanpa akses ke huggingface.co.
-   TIDAK BOLEH dipakai di production karena kualitas semantiknya sangat rendah
-   (tidak benar-benar memahami makna kalimat).
+   TIDAK BOLEH dipakai di production karena kualitas semantiknya sangat rendah.
 """
 
 from __future__ import annotations
@@ -31,17 +36,37 @@ import numpy as np
 
 class EmbeddingProvider(ABC):
     @abstractmethod
-    def embed(self, texts: list[str]) -> np.ndarray:
-        """Return an (n_texts, dim) array of embeddings."""
+    def embed(self, texts: list[str], is_query: bool = False) -> np.ndarray:
+        """Return an (n_texts, dim) array of embeddings.
+
+        is_query=True saat meng-embed pertanyaan user (bukan chunk dokumen saat indexing) —
+        beberapa model (mis. keluarga E5) butuh perlakuan/prefix berbeda antara query & passage.
+        """
         raise NotImplementedError
 
 
+class FastEmbedEmbedder(EmbeddingProvider):
+    def __init__(self, model_name: str):
+        from fastembed import TextEmbedding  # lazy import
+        self.model = TextEmbedding(model_name=model_name)
+        self._is_e5 = "e5" in model_name.lower()
+
+    def embed(self, texts: list[str], is_query: bool = False) -> np.ndarray:
+        if self._is_e5:
+            prefix = "query: " if is_query else "passage: "
+            texts = [prefix + t for t in texts]
+        return np.asarray(list(self.model.embed(texts)))
+
+
 class SentenceTransformerEmbedder(EmbeddingProvider):
+    """Alternatif yang lebih berat (PyTorch) — lihat catatan memori di atas.
+    Cocok dipakai lokal, kurang cocok untuk instance cloud dengan RAM terbatas."""
+
     def __init__(self, model_name: str):
         from sentence_transformers import SentenceTransformer  # lazy import
         self.model = SentenceTransformer(model_name)
 
-    def embed(self, texts: list[str]) -> np.ndarray:
+    def embed(self, texts: list[str], is_query: bool = False) -> np.ndarray:
         return np.asarray(self.model.encode(texts, normalize_embeddings=True))
 
 
@@ -59,7 +84,7 @@ class FakeEmbedder(EmbeddingProvider):
         text = text.lower()
         return re.findall(r"[a-zà-ÿ0-9]+", text)
 
-    def embed(self, texts: list[str]) -> np.ndarray:
+    def embed(self, texts: list[str], is_query: bool = False) -> np.ndarray:
         vectors = np.zeros((len(texts), self.dim), dtype=np.float32)
         for i, text in enumerate(texts):
             for tok in self._tokenize(text):
@@ -74,6 +99,8 @@ class FakeEmbedder(EmbeddingProvider):
 
 
 def get_embedder(provider: str, model_name: str) -> EmbeddingProvider:
+    if provider == "fastembed":
+        return FastEmbedEmbedder(model_name)
     if provider == "sentence-transformers":
         return SentenceTransformerEmbedder(model_name)
     if provider == "fake":

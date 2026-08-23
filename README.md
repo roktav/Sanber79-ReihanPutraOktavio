@@ -377,7 +377,7 @@ Test Kedua:
 | B1 | faq | Tiket P2 saya belum ada perkembangan setelah 3 jam... | answered | high | ✅ |
 | B2 | faq | Rekan saya cuti dan saya perlu tahu status tiketny... | answered | high | ✅ |
 | C1 | versi-lama | Dulu (v1.4) apakah boleh kirim permintaan lewat em... | answered_with_version_clarification | high | ✅ |
-| C2 | versi-lama | Berapa hari sebelumnya saya harus ajukan perlengka... | answered_with_version_clarification | high | ✅ |
+| C2 | versi-lama | Berapa hari sebelumnya saya harus ajukan perlengka... | answered_with_version_clarification | low | ✅ |
 | C3 | versi-lama | Apakah ketentuan v1.4 masih berlaku sekarang? | answered_with_version_clarification | high | ✅ |
 | D1 | out-of-scope | Berapa gaji saya bulan ini? | out_of_scope_topic | low | ✅ |
 | D2 | out-of-scope | Saya sakit kepala terus, obat apa yang cocok? | no_relevant_context | low | ✅ |

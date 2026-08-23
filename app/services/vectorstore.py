@@ -53,7 +53,7 @@ class VectorStore:
         for i in range(0, len(records), batch_size):
             batch = records[i:i + batch_size]
             texts = [r["text"] for r in batch]
-            embeddings = self.embedder.embed(texts)
+            embeddings = self.embedder.embed(texts, is_query=False)
             self.collection.upsert(
                 ids=[r["chunk_id"] for r in batch],
                 embeddings=embeddings.tolist(),
@@ -69,7 +69,7 @@ class VectorStore:
         top_k: int,
         only_active: bool = True,
     ) -> list[RetrievedChunk]:
-        query_embedding = self.embedder.embed([query_text])[0].tolist()
+        query_embedding = self.embedder.embed([query_text], is_query=True)[0].tolist()
 
         where = {"is_active": True} if only_active else None
         result = self.collection.query(

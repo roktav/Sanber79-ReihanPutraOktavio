@@ -6,13 +6,14 @@ class Settings(BaseSettings):
 
     # --- LLM (Anthropic Claude) ---
     anthropic_api_key: str = ""
-    claude_model: str = "claude-sonnet-5"
+    claude_model: str = "claude-sonnet-4-6"
 
     # --- Embedding ---
-    # "sentence-transformers" (default, production) atau "fake" (khusus dev/test offline tanpa
-    # akses internet ke HuggingFace — JANGAN dipakai di production, lihat app/services/embeddings.py)
-    embedding_provider: str = "sentence-transformers"
-    embedding_model_name: str = "paraphrase-multilingual-MiniLM-L12-v2"
+    # "fastembed" (default, production, ringan/ONNX) / "sentence-transformers" (lebih berat,
+    # PyTorch, opsional untuk lokal) / "fake" (khusus dev/test offline tanpa internet — lihat
+    # app/services/embeddings.py). JANGAN pakai "fake" di production.
+    embedding_provider: str = "fastembed"
+    embedding_model_name: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
     # --- Vector store ---
     chroma_persist_dir: str = "data/chroma_db"
