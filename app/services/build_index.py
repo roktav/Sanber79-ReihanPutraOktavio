@@ -21,7 +21,7 @@ def build_index():
     root = Path(__file__).resolve().parents[2]
     chunks_path = root / "data" / "chunks.jsonl"
 
-    embedder = get_embedder(settings.embedding_provider, settings.embedding_model_name)
+    embedder = get_embedder(settings.embedding_provider, settings.embedding_model_name, settings.voyage_api_key)
     store = VectorStore(
         persist_dir=str(root / settings.chroma_persist_dir),
         collection_name=settings.chroma_collection_name,

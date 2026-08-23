@@ -45,7 +45,9 @@ class VectorStore:
     def is_empty(self) -> bool:
         return self.collection.count() == 0
 
-    def index_chunks_jsonl(self, chunks_path: Path, batch_size: int = 32) -> int:
+    def index_chunks_jsonl(self, chunks_path: Path, batch_size: int = 10) -> int:
+        import time
+
         with chunks_path.open(encoding="utf-8") as f:
             records = [json.loads(line) for line in f]
 
@@ -61,6 +63,8 @@ class VectorStore:
                 metadatas=[_clean_metadata(r) for r in batch],
             )
             total += len(batch)
+            if i + batch_size < len(records):
+                time.sleep(1.0)  # jeda kecil antar-batch, hindari rate limit di free tier
         return total
 
     def query(

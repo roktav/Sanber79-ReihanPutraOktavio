@@ -3,9 +3,10 @@ pydantic>=2.10.4,<3
 pydantic-settings>=2.7.0,<3
 anthropic>=0.68.0,<1
 chromadb>=0.5.23,<0.7
-fastembed>=0.4.0,<1
+httpx>=0.27,<1
 python-dotenv>=1.0.1,<2
 
-# Opsional (alternatif embedding lebih berat, PyTorch-based, untuk lokal saja —
-# JANGAN dipakai di deployment cloud dengan RAM terbatas, lihat app/services/embeddings.py):
+# Opsional (embedding lokal, TIDAK dipakai default lagi karena masalah memori saat
+# deploy ke FastAPI Cloud — lihat app/services/embeddings.py untuk penjelasan lengkap):
+# fastembed==0.5.1
 # sentence-transformers>=3.3.1,<4

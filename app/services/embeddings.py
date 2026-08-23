@@ -1,28 +1,33 @@
 """
 Embedding provider abstraction.
 
-Tiga implementasi:
-1. FastEmbedEmbedder (PRODUCTION, default) — menggunakan model multilingual
-   'intfloat/multilingual-e5-small' via library `fastembed` (ONNX Runtime, BUKAN PyTorch).
-   Dipilih setelah percobaan awal dengan `sentence-transformers` (PyTorch) menyebabkan
-   proses OOM (out-of-memory) saat deploy ke FastAPI Cloud — PyTorch sendirian butuh
-   >700MB RAM sebelum model apa pun di-load, melebihi limit memori instance production.
-   `fastembed` jauh lebih ringan (~ratusan MB total termasuk runtime) karena inference-only
-   via ONNX, tanpa membawa seluruh framework training PyTorch.
-   Model 'multilingual-e5-small' dipilih karena:
-     - Mendukung Bahasa Indonesia.
-     - Ukurannya kecil & cepat di CPU.
-   Catatan: model keluarga E5 butuh prefix "query: " / "passage: " pada teks sebelum
-   di-embed agar kualitas retrieval optimal (bagian dari desain model E5 itu sendiri).
+Empat implementasi:
 
-2. SentenceTransformerEmbedder (ALTERNATIF, lebih berat) — dipertahankan di kode untuk
-   referensi/opsional dijalankan di lingkungan dengan RAM lebih longgar (mis. lokal),
-   TIDAK dipakai sebagai default lagi karena masalah memori di atas.
+1. VoyageEmbedder (PRODUCTION, default) — memanggil Voyage AI Embeddings API
+   (model 'voyage-multilingual-2') lewat HTTP, BUKAN meng-load model ke memori proses
+   kita sendiri. Ini pivot final setelah dua percobaan sebelumnya (sentence-transformers/
+   PyTorch, lalu fastembed/ONNX) tetap menyebabkan OOM saat deploy ke FastAPI Cloud —
+   platform ini membatasi HARD LIMIT 512MB RAM di semua tier (termasuk Pro yang berbayar,
+   per beta Agustus 2026), sehingga model embedding apa pun yang di-load in-process
+   (walau sudah ringan seperti ONNX) tetap berisiko melebihi batas saat digabung dengan
+   overhead FastAPI + ChromaDB + Python runtime itu sendiri.
+   Dengan memanggil API eksternal, memori yang dipakai proses kita untuk urusan embedding
+   praktis nol — hanya butuh library HTTP client (httpx, sudah jadi dependency `anthropic`).
+   Voyage dipilih (bukan OpenAI/Cohere) karena merupakan partner embedding yang
+   direkomendasikan Anthropic, mendukung Bahasa Indonesia (voyage-multilingual-2), dan
+   free tier-nya (50 juta token) jauh lebih dari cukup untuk skala final project ini.
+   Trade-off yang disadari: menambah 1 API key baru (VOYAGE_API_KEY) dan membuat setiap
+   query bergantung pada latensi + ketersediaan API eksternal — trade-off yang diterima
+   demi kestabilan deployment di bawah batas memori platform.
 
-3. FakeEmbedder (DEV/TEST ONLY) — hashing-based deterministic embedding, tidak butuh
-   koneksi internet ataupun model ML. HANYA dipakai untuk smoke-testing pipeline logic
-   (retrieval, filtering, agent routing) di lingkungan tanpa akses ke huggingface.co.
-   TIDAK BOLEH dipakai di production karena kualitas semantiknya sangat rendah.
+2. FastEmbedEmbedder (ALTERNATIF, lokal, ringan) — ONNX Runtime, tanpa PyTorch. Cocok
+   dijalankan lokal atau di platform dengan RAM lebih longgar dari batas FastAPI Cloud.
+
+3. SentenceTransformerEmbedder (ALTERNATIF, lokal, paling berat) — PyTorch-based.
+   Dipertahankan untuk referensi, tidak disarankan untuk deployment dengan RAM terbatas.
+
+4. FakeEmbedder (DEV/TEST ONLY) — hashing-based deterministic embedding, offline,
+   tanpa internet maupun API key. HANYA untuk smoke-testing pipeline logic.
 """
 
 from __future__ import annotations
@@ -40,9 +45,52 @@ class EmbeddingProvider(ABC):
         """Return an (n_texts, dim) array of embeddings.
 
         is_query=True saat meng-embed pertanyaan user (bukan chunk dokumen saat indexing) —
-        beberapa model (mis. keluarga E5) butuh perlakuan/prefix berbeda antara query & passage.
+        beberapa model butuh perlakuan/parameter berbeda antara query & passage/document.
         """
         raise NotImplementedError
+
+
+class VoyageEmbedder(EmbeddingProvider):
+    API_URL = "https://api.voyageai.com/v1/embeddings"
+
+    def __init__(self, model_name: str, api_key: str):
+        if not api_key:
+            raise ValueError(
+                "VOYAGE_API_KEY belum diisi. Daftar gratis di https://www.voyageai.com "
+                "(free tier 50 juta token untuk model multilingual) dan isi di .env / "
+                "secret environment variable di FastAPI Cloud."
+            )
+        self.model_name = model_name
+        self.api_key = api_key
+
+    def embed(self, texts: list[str], is_query: bool = False) -> np.ndarray:
+        import time
+
+        import httpx  # lazy import; sudah jadi dependency `anthropic`
+
+        max_retries = 5
+        for attempt in range(max_retries):
+            response = httpx.post(
+                self.API_URL,
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={
+                    "input": texts,
+                    "model": self.model_name,
+                    "input_type": "query" if is_query else "document",
+                },
+                timeout=30.0,
+            )
+            if response.status_code == 429 and attempt < max_retries - 1:
+                # Rate limited (umum terjadi di akun baru/free tier) — tunggu lalu retry.
+                retry_after = response.headers.get("retry-after")
+                wait_seconds = float(retry_after) if retry_after else (2 ** attempt) * 2
+                time.sleep(wait_seconds)
+                continue
+            response.raise_for_status()
+            data = response.json()
+            return np.asarray([item["embedding"] for item in data["data"]])
+
+        raise RuntimeError("Voyage API rate limit tidak kunjung pulih setelah beberapa kali retry.")
 
 
 class FastEmbedEmbedder(EmbeddingProvider):
@@ -59,8 +107,8 @@ class FastEmbedEmbedder(EmbeddingProvider):
 
 
 class SentenceTransformerEmbedder(EmbeddingProvider):
-    """Alternatif yang lebih berat (PyTorch) — lihat catatan memori di atas.
-    Cocok dipakai lokal, kurang cocok untuk instance cloud dengan RAM terbatas."""
+    """Alternatif paling berat (PyTorch). Tidak disarankan untuk deployment dengan
+    RAM terbatas — lihat catatan memori di docstring modul ini."""
 
     def __init__(self, model_name: str):
         from sentence_transformers import SentenceTransformer  # lazy import
@@ -98,7 +146,9 @@ class FakeEmbedder(EmbeddingProvider):
         return vectors
 
 
-def get_embedder(provider: str, model_name: str) -> EmbeddingProvider:
+def get_embedder(provider: str, model_name: str, voyage_api_key: str = "") -> EmbeddingProvider:
+    if provider == "voyage":
+        return VoyageEmbedder(model_name, voyage_api_key)
     if provider == "fastembed":
         return FastEmbedEmbedder(model_name)
     if provider == "sentence-transformers":

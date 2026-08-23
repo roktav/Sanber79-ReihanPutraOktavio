@@ -9,11 +9,13 @@ class Settings(BaseSettings):
     claude_model: str = "claude-sonnet-4-6"
 
     # --- Embedding ---
-    # "fastembed" (default, production, ringan/ONNX) / "sentence-transformers" (lebih berat,
-    # PyTorch, opsional untuk lokal) / "fake" (khusus dev/test offline tanpa internet — lihat
-    # app/services/embeddings.py). JANGAN pakai "fake" di production.
-    embedding_provider: str = "fastembed"
-    embedding_model_name: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    # "voyage" (default, production, API eksternal — lihat app/services/embeddings.py untuk
+    # alasan lengkap: FastAPI Cloud hard-limit 512MB RAM membuat model in-process apa pun
+    # berisiko OOM) / "fastembed" (lokal, ONNX, ringan) / "sentence-transformers" (lokal,
+    # PyTorch, paling berat) / "fake" (khusus dev/test offline). JANGAN pakai "fake" di production.
+    embedding_provider: str = "voyage"
+    embedding_model_name: str = "voyage-multilingual-2"
+    voyage_api_key: str = ""
 
     # --- Vector store ---
     chroma_persist_dir: str = "data/chroma_db"

@@ -15,7 +15,7 @@ _state: dict = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    embedder = get_embedder(settings.embedding_provider, settings.embedding_model_name)
+    embedder = get_embedder(settings.embedding_provider, settings.embedding_model_name, settings.voyage_api_key)
     store = VectorStore(
         persist_dir=settings.chroma_persist_dir,
         collection_name=settings.chroma_collection_name,
